@@ -5,7 +5,7 @@ metadata:
     alm-examples: '[]'
     capabilities: Basic Install
     categories: AI/Machine Learning
-    containerImage: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.5
+    containerImage: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42
     description: Configure and enable SAP Data Intelligence to run on OpenShift
   name: observer-operator.v0.0.0
   namespace: placeholder

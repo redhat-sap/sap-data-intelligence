@@ -22,7 +22,7 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
-        go-version: '1.23'
+        go-version: '1.25'
         cache-dependency-path: observer-operator/go.sum
 
     - name: Cache Go modules
@@ -59,7 +59,7 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v5
       with:
-        go-version: '1.23'
+        go-version: '1.25'
         cache-dependency-path: observer-operator/go.sum
 
     - name: Build binary
@@ -75,14 +75,21 @@ jobs:
     - name: Build and push Docker image
       run: |
         IMAGE_TAG="quay.io/redhat-sap-cop/sdi-observer-operator:${{ github.sha }}"
+        VERSION_TAG="quay.io/redhat-sap-cop/sdi-observer-operator:$(make print-operator-version)"
         LATEST_TAG="quay.io/redhat-sap-cop/sdi-observer-operator:latest"
         
         make docker-build IMG="$IMAGE_TAG"
         docker push "$IMAGE_TAG"
+        
+        # The version tag must match the manager image referenced by the
+        # bundle CSV (spec.install containers / containerImage annotation).
+        docker tag "$IMAGE_TAG" "$VERSION_TAG"
+        docker push "$VERSION_TAG"
         
         docker tag "$IMAGE_TAG" "$LATEST_TAG"
         docker push "$LATEST_TAG"
         
         echo "✅ Pushed images:"
         echo "  - $IMAGE_TAG"
+        echo "  - $VERSION_TAG"
         echo "  - $LATEST_TAG"

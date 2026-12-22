@@ -1,9 +1,16 @@
-# VERSION defines the project version for the bundle.
+# VERSION defines the project version for the bundle (the OLM ClusterServiceVersion,
+# e.g. observer-operator.v1.0.13).
 # Update this value when you upgrade the version of your project.
 # To re-generate a bundle for another specific version without changing the standard setup, you can:
 # - use the VERSION as arg of the bundle target (e.g make bundle VERSION=0.0.2)
 # - use environment variables to overwrite this value (e.g export VERSION=0.0.2)
-VERSION ?= 0.0.3
+VERSION ?= 1.0.13
+
+# OPERATOR_VERSION defines the version of the operator (manager) container image
+# (the 0.1.x image tag series, e.g. quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42).
+# It is injected into the binary at build time via -ldflags and stamped onto the
+# resources the operator creates (sdi-observer/version label, SDI_OBSERVER_VERSION).
+OPERATOR_VERSION ?= 0.1.42
 
 # CHANNELS define the bundle channels used in the bundle.
 # Add a new line here if you would like to change its default config. (E.g CHANNELS = "candidate,fast,stable")
@@ -22,6 +29,8 @@ endif
 ifneq ($(origin DEFAULT_CHANNEL), undefined)
 BUNDLE_DEFAULT_CHANNEL := --default-channel=$(DEFAULT_CHANNEL)
 endif
+CHANNELS = stable
+DEFAULT_CHANNEL = stable
 BUNDLE_METADATA_OPTS ?= $(BUNDLE_CHANNELS) $(BUNDLE_DEFAULT_CHANNEL)
 
 # IMAGE_TAG_BASE defines the docker.io namespace and part of the image name for remote images.
@@ -29,7 +38,7 @@ BUNDLE_METADATA_OPTS ?= $(BUNDLE_CHANNELS) $(BUNDLE_DEFAULT_CHANNEL)
 #
 # For example, running 'make bundle-build bundle-push catalog-build catalog-push' will build and push both
 # sap-redhat.io/observer-operator-bundle:$VERSION and sap-redhat.io/observer-operator-catalog:$VERSION.
-IMAGE_TAG_BASE ?= sap-redhat.io/observer-operator
+IMAGE_TAG_BASE ?= quay.io/redhat-sap-cop/sdi-observer-operator
 
 # BUNDLE_IMG defines the image:tag used for the bundle.
 # You can use it as an arg. (E.g make bundle-build BUNDLE_IMG=<some-registry>/<project-name-bundle>:<tag>)
@@ -49,7 +58,10 @@ endif
 
 # Image URL to use all building/pushing image targets
 # IMG=quay.io/redhat-sap-cop/sdi-observer-operator:0.1.1
-IMG ?= controller:latest
+IMG ?= $(IMAGE_TAG_BASE):$(OPERATOR_VERSION)
+
+# LDFLAGS injects the operator version into the binary.
+LDFLAGS ?= -X github.com/redhat-sap/sap-data-intelligence/observer-operator/pkg/version.Version=$(OPERATOR_VERSION)
 # ENVTEST_K8S_VERSION refers to the version of kubebuilder assets to be downloaded by envtest binary.
 ENVTEST_K8S_VERSION = 1.25.0
 
@@ -84,6 +96,10 @@ all: build
 .PHONY: help
 help: ## Display this help.
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+
+.PHONY: print-operator-version
+print-operator-version: ## Print the operator (manager image) version.
+	@echo $(OPERATOR_VERSION)
 
 ##@ Development
 
@@ -126,7 +142,7 @@ test-unit: envtest ## Run unit tests only (without quality checks).
 
 .PHONY: build
 build: generate fmt vet ## Build manager binary.
-	go build -o bin/manager main.go
+	go build -ldflags "$(LDFLAGS)" -o bin/manager main.go
 
 .PHONY: run
 run: manifests generate fmt vet ## Run a controller from your host.
@@ -137,7 +153,7 @@ run: manifests generate fmt vet ## Run a controller from your host.
 # More info: https://docs.docker.com/develop/develop-images/build_enhancements/
 .PHONY: docker-build
 docker-build: test ## Build docker image with the manager.
-	docker build -t ${IMG} .
+	docker build --build-arg OPERATOR_VERSION=$(OPERATOR_VERSION) -t ${IMG} .
 
 .PHONY: docker-push
 docker-push: ## Push docker image with the manager.
@@ -156,7 +172,7 @@ docker-buildx: test ## Build and push docker image for the manager for cross-pla
 	sed -e '1 s/\(^FROM\)/FROM --platform=\$$\{BUILDPLATFORM\}/; t' -e ' 1,// s//FROM --platform=\$$\{BUILDPLATFORM\}/' Dockerfile > Dockerfile.cross
 	- docker buildx create --name project-v3-builder
 	docker buildx use project-v3-builder
-	- docker buildx build --push --platform=$(PLATFORMS) --tag ${IMG} -f Dockerfile.cross .
+	- docker buildx build --push --build-arg OPERATOR_VERSION=$(OPERATOR_VERSION) --platform=$(PLATFORMS) --tag ${IMG} -f Dockerfile.cross .
 	- docker buildx rm project-v3-builder
 	rm Dockerfile.cross
 
