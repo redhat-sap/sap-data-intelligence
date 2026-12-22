@@ -10,7 +10,6 @@ metadata:
   labels:
     app: sdi-node-configurator
     daemonset: sdi-node-configurator
-    sdi-observer/version: 0.1.27
   name: sdi-node-configurator
 spec:
   revisionHistoryLimit: 7
@@ -58,8 +57,6 @@ spec:
                 modprobe "${args[@]}" $module
               done
           env:
-            - name: SDI_OBSERVER_VERSION
-              value: 0.1.27
             - name: DRY_RUN
               value: 'false'
           image: ocp-tools:latest

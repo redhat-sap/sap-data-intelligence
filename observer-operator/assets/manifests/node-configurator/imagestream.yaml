@@ -3,8 +3,7 @@ apiVersion: image.openshift.io/v1
 kind: ImageStream
 metadata:
   labels:
-    created-by: manual
-    sdi-observer/version: 0.1.27
+    created-by: sdi-observer-operator
   name: ocp-tools
 spec:
   lookupPolicy:

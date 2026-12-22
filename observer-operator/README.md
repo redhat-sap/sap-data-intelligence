@@ -58,6 +58,31 @@ To delete the CRDs from the cluster:
 make uninstall
 ```
 
+### Clusters without the Machine Config Operator (ROKS / hosted control planes)
+
+Some OpenShift flavors do not run the Machine Config Operator and therefore do
+not serve the `machineconfiguration.openshift.io` API (`MachineConfig`,
+`KubeletConfig`, `MachineConfigPool`). This includes **Red Hat OpenShift on IBM
+Cloud (ROKS)** with hosted control planes.
+
+On such clusters the operator detects the absent CRDs and automatically falls
+back to the privileged `sdi-node-configurator` DaemonSet, which loads the
+kernel modules required by SAP Data Intelligence
+(`nfsd nfsv4 ip_tables ipt_REDIRECT ipt_OWNER iptable_nat iptable_filter`) on
+every node labeled with the SDI node role. Reconciliation does **not** fail, and
+there is no need to set `manageSDINodeConfig: false`.
+
+Notes for ROKS:
+
+- The DaemonSet runs in the same namespace as the `SDIObserver` custom
+  resource (the operator's namespace when installed via OLM in all-namespaces
+  mode).
+- ROKS sets `podPidsLimit` high by default (e.g. 231416), so no
+  `KubeletConfig` is created on such clusters.
+- Ensure the SDI worker nodes carry the node label configured in
+  `spec.sdiNodeLabel` (default `node-role.kubernetes.io/sdi`), since the
+  DaemonSet schedules onto those nodes.
+
 ### Undeploy controller
 UnDeploy the controller to the cluster:
 
@@ -104,8 +129,8 @@ More information can be found via the [Kubebuilder Documentation](https://book.k
 
 Requirements:
 - Operator SDK 1.26
-- go 1.19
-- (for testing) OpenShift 4.8 clients and server
+- go 1.25
+- (for testing) OpenShift 4.12 clients and server
 
 Setup:
 
