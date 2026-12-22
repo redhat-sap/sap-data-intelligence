@@ -4,6 +4,17 @@ kind: ClusterRole
 metadata:
   name: manager-role
 rules:
+- resources:
+  - namespaces
+  - serviceaccounts
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
 - apiGroups:
   - ""
   resources:
@@ -22,20 +33,11 @@ rules:
   - get
   - list
   - watch
-- resources:
-  - serviceaccounts
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
 - apiGroups:
   - apps
   resources:
   - daemonsets
+  - statefulsets
   verbs:
   - create
   - delete
@@ -51,6 +53,7 @@ rules:
   verbs:
   - get
   - list
+  - watch
 - apiGroups:
   - image.openshift.io
   resources:
@@ -142,3 +145,12 @@ rules:
   - get
   - patch
   - update
+- apiGroups:
+  - security.openshift.io
+  resourceNames:
+  - anyuid
+  - privileged
+  resources:
+  - securitycontextconstraints
+  verbs:
+  - use

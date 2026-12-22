@@ -6,7 +6,10 @@ metadata:
     capabilities: Basic Install
     categories: AI/Machine Learning
     containerImage: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42
+    createdAt: "20261222"
     description: Configure and enable SAP Data Intelligence to run on OpenShift
+    repository: https://github.com/redhat-sap/sap-data-intelligence/tree/master/observer-operator
+    support: RedHat-SAPLinuxLab
   name: observer-operator.v0.0.0
   namespace: placeholder
 spec:
@@ -50,7 +53,7 @@ spec:
   maintainers:
   - email: mjiao@redhat.com
     name: Manjun Jiao
-  maturity: alpha
+  maturity: stable
   minKubeVersion: 1.25.0
   provider:
     name: SAP LinuxLab - Red Hat
