@@ -32,14 +32,14 @@ metadata:
       ]
     capabilities: Basic Install
     categories: AI/Machine Learning
-    containerImage: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42
+    containerImage: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.43
     createdAt: "20261222"
     description: Configure and enable SAP Data Intelligence 3 to run on OpenShift 4
     operators.operatorframework.io/builder: operator-sdk-v1.19.0+git
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v3
     repository: https://github.com/redhat-sap/sap-data-intelligence/tree/master/observer-operator
     support: RedHat-SAPLinuxLab
-  name: observer-operator.v1.0.13
+  name: observer-operator.v1.0.14
   namespace: placeholder
 spec:
   apiservicedefinitions: {}
@@ -331,7 +331,7 @@ spec:
                   valueFrom:
                     fieldRef:
                       fieldPath: metadata.namespace
-                image: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42
+                image: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.43
                 livenessProbe:
                   httpGet:
                     path: /healthz
@@ -419,5 +419,5 @@ spec:
   provider:
     name: SAP LinuxLab - Red Hat
     url: https://github.com/sap-linuxlab
-  replaces: observer-operator.v1.0.12
-  version: 1.0.13
+  replaces: observer-operator.v1.0.13
+  version: 1.0.14

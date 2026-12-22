@@ -1,16 +1,16 @@
 # VERSION defines the project version for the bundle (the OLM ClusterServiceVersion,
-# e.g. observer-operator.v1.0.13).
+# e.g. observer-operator.v1.0.14).
 # Update this value when you upgrade the version of your project.
 # To re-generate a bundle for another specific version without changing the standard setup, you can:
 # - use the VERSION as arg of the bundle target (e.g make bundle VERSION=0.0.2)
 # - use environment variables to overwrite this value (e.g export VERSION=0.0.2)
-VERSION ?= 1.0.13
+VERSION ?= 1.0.14
 
 # OPERATOR_VERSION defines the version of the operator (manager) container image
-# (the 0.1.x image tag series, e.g. quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42).
+# (the 0.1.x image tag series, e.g. quay.io/redhat-sap-cop/sdi-observer-operator:0.1.43).
 # It is injected into the binary at build time via -ldflags and stamped onto the
 # resources the operator creates (sdi-observer/version label, SDI_OBSERVER_VERSION).
-OPERATOR_VERSION ?= 0.1.42
+OPERATOR_VERSION ?= 0.1.43
 
 # CHANNELS define the bundle channels used in the bundle.
 # Add a new line here if you would like to change its default config. (E.g CHANNELS = "candidate,fast,stable")
