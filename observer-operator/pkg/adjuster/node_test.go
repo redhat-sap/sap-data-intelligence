@@ -93,33 +93,9 @@ func TestAdjustSDINodes_NoMachineConfigOperator(t *testing.T) {
 	if err := fakeClient.Get(ctx(), client.ObjectKey{Name: "sdi-node-configurator", Namespace: obs.Namespace}, daemonSet); err != nil {
 		t.Fatalf("DaemonSet not created in namespace %s: %v", obs.Namespace, err)
 	}
-	if v, ok := daemonSet.Labels["sdi-observer/version"]; !ok || v != testVersion {
-		t.Errorf("DaemonSet is missing stamped sdi-observer/version label (got %q)", v)
-	}
+	assertDaemonSetContent(t, daemonSet, "ocp-tools:latest")
 	if len(daemonSet.OwnerReferences) == 0 {
 		t.Error("DaemonSet has no owner reference to the SDIObserver")
-	}
-
-	initContainer := -1
-	for i, c := range daemonSet.Spec.Template.Spec.InitContainers {
-		if c.Name == "sdi-node-configurator" {
-			initContainer = i
-		}
-	}
-	if initContainer == -1 {
-		t.Fatal("sdi-node-configurator init container not found")
-	}
-	foundEnv := false
-	for _, env := range daemonSet.Spec.Template.Spec.InitContainers[initContainer].Env {
-		if env.Name == "SDI_OBSERVER_VERSION" {
-			foundEnv = true
-			if env.Value != testVersion {
-				t.Errorf("SDI_OBSERVER_VERSION = %q, want %q", env.Value, testVersion)
-			}
-		}
-	}
-	if !foundEnv {
-		t.Error("SDI_OBSERVER_VERSION env var not injected into the init container")
 	}
 
 	serviceAccount := &corev1.ServiceAccount{}
@@ -151,6 +127,49 @@ func TestAdjustSDINodes_NoMachineConfigOperator(t *testing.T) {
 	// The DaemonSet must be idempotent: a second reconcile must not fail.
 	if err := adj.AdjustSDINodes(obs, context.Background()); err != nil {
 		t.Fatalf("second reconcile failed: %v", err)
+	}
+}
+
+// assertDaemonSetContent verifies the version stamping and container images of
+// the created sdi-node-configurator DaemonSet.
+func assertDaemonSetContent(t *testing.T, daemonSet *appsv1.DaemonSet, wantImage string) {
+	t.Helper()
+
+	if v, ok := daemonSet.Labels["sdi-observer/version"]; !ok || v != testVersion {
+		t.Errorf("DaemonSet is missing stamped sdi-observer/version label (got %q)", v)
+	}
+
+	for i := range daemonSet.Spec.Template.Spec.Containers {
+		container := &daemonSet.Spec.Template.Spec.Containers[i]
+		if container.Image != wantImage {
+			t.Errorf("container %s image = %q, want %q", container.Name, container.Image, wantImage)
+		}
+	}
+
+	initContainer := -1
+	for i := range daemonSet.Spec.Template.Spec.InitContainers {
+		if daemonSet.Spec.Template.Spec.InitContainers[i].Name == "sdi-node-configurator" {
+			initContainer = i
+		}
+	}
+	if initContainer == -1 {
+		t.Fatal("sdi-node-configurator init container not found")
+	}
+	init := &daemonSet.Spec.Template.Spec.InitContainers[initContainer]
+	if init.Image != wantImage {
+		t.Errorf("init container image = %q, want %q", init.Image, wantImage)
+	}
+	foundEnv := false
+	for _, env := range init.Env {
+		if env.Name == "SDI_OBSERVER_VERSION" {
+			foundEnv = true
+			if env.Value != testVersion {
+				t.Errorf("SDI_OBSERVER_VERSION = %q, want %q", env.Value, testVersion)
+			}
+		}
+	}
+	if !foundEnv {
+		t.Error("SDI_OBSERVER_VERSION env var not injected into the init container")
 	}
 }
 
@@ -211,6 +230,45 @@ func TestAdjustSDINodes_MissingClusterOperatorFallsBack(t *testing.T) {
 	if err := fakeClient.Get(ctx(), client.ObjectKey{Name: "sdi-node-configurator", Namespace: obs.Namespace}, daemonSet); err != nil {
 		t.Errorf("DaemonSet not created in namespace %s: %v", obs.Namespace, err)
 	}
+}
+
+// TestAdjustSDINodes_ResolveToolsImage verifies that the DaemonSet uses a
+// concrete, pullable image reference on clusters that resolve the
+// openshift/tools ImageStream (e.g. ROKS, where no controller processes the
+// image.openshift.io/triggers annotation).
+func TestAdjustSDINodes_ResolveToolsImage(t *testing.T) {
+	version.Version = testVersion
+	t.Cleanup(func() { version.Version = "unknown" })
+
+	const toolsImage = "quay.io/openshift-release-dev/ocp-v4.0-art-dev@sha256:e8fe921198df62fc130ac54f14254194763a2ef55d9f4592a22e06d51ec5d3f5"
+	scheme := testScheme(t)
+	tools := &openshiftimagev1.ImageStream{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "openshift", Name: "tools"},
+		Status: openshiftimagev1.ImageStreamStatus{
+			Tags: []openshiftimagev1.NamedTagEventList{
+				{
+					Tag: "latest",
+					Items: []openshiftimagev1.TagEvent{
+						{DockerImageReference: toolsImage},
+					},
+				},
+			},
+		},
+	}
+	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(tools).Build()
+
+	obs := testObserver()
+	adj := New(obs.Name, obs.Namespace, fakeClient, scheme, logr.Discard())
+
+	if err := adj.AdjustSDINodes(obs, context.Background()); err != nil {
+		t.Fatalf("reconciliation failed: %v", err)
+	}
+
+	daemonSet := &appsv1.DaemonSet{}
+	if err := fakeClient.Get(ctx(), client.ObjectKey{Name: "sdi-node-configurator", Namespace: obs.Namespace}, daemonSet); err != nil {
+		t.Fatalf("DaemonSet not created: %v", err)
+	}
+	assertDaemonSetContent(t, daemonSet, toolsImage)
 }
 
 func ctx() context.Context {

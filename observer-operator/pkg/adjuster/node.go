@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	operatorv1 "github.com/openshift/api/config/v1"
+	openshiftv1 "github.com/openshift/api/image/v1"
 	configv1 "github.com/openshift/machine-config-operator/pkg/apis/machineconfiguration.openshift.io/v1"
 	sdiv1alpha1 "github.com/redhat-sap/sap-data-intelligence/observer-operator/api/v1alpha1"
 	"github.com/redhat-sap/sap-data-intelligence/observer-operator/assets"
@@ -109,6 +110,14 @@ func (a *Adjuster) checkClusterOperator(ctx context.Context, name string) error 
 }
 
 func (a *Adjuster) createDaemonSetResources(ctx context.Context, obs *sdiv1alpha1.SDIObserver) error {
+	// Resolve a concrete, pullable image for the CLI tools container used by
+	// the sdi-node-configurator DaemonSet. See resolveToolsImage for why this
+	// is needed.
+	toolsImage, err := a.resolveToolsImage(ctx)
+	if err != nil {
+		return err
+	}
+
 	resources := []struct {
 		Name string
 		Obj  client.Object
@@ -121,7 +130,7 @@ func (a *Adjuster) createDaemonSetResources(ctx context.Context, obs *sdiv1alpha
 	}
 
 	for _, resource := range resources {
-		a.prepareNodeConfiguratorResource(resource.Obj, obs.Namespace)
+		a.prepareNodeConfiguratorResource(resource.Obj, obs.Namespace, toolsImage)
 		if err := a.ensureResource(ctx, obs, resource.Name, obs.Namespace, resource.Obj); err != nil {
 			return err
 		}
@@ -129,11 +138,50 @@ func (a *Adjuster) createDaemonSetResources(ctx context.Context, obs *sdiv1alpha
 	return nil
 }
 
+// resolveToolsImage returns a concrete, pullable reference for the CLI tools
+// image used by the sdi-node-configurator DaemonSet.
+//
+// The DaemonSet asset references the image indirectly via the local ocp-tools
+// ImageStream and an image.openshift.io/triggers annotation. Clusters running
+// the openshift-controller-manager rewrite that reference automatically, but
+// clusters without it (e.g. ROKS or other hosted control planes) never resolve
+// the bare "ocp-tools:latest" reference, and the kubelet then fails to pull it
+// from docker.io. On those clusters resolve the upstream openshift/tools
+// ImageStreamTag instead and use its concrete reference directly.
+//
+// An empty string is returned when the reference cannot be resolved, keeping
+// the original imagestream-based reference for clusters where it works.
+func (a *Adjuster) resolveToolsImage(ctx context.Context) (string, error) {
+	tools := &openshiftv1.ImageStream{}
+	if err := a.Client.Get(ctx, client.ObjectKey{Namespace: "openshift", Name: "tools"}, tools); err != nil {
+		if errors.IsNotFound(err) {
+			a.logger.V(1).Info("ImageStream openshift/tools does not exist. Keeping the imagestream reference for the node-configurator image.")
+			return "", nil
+		}
+		return "", err
+	}
+
+	for _, tag := range tools.Status.Tags {
+		if tag.Tag != "latest" {
+			continue
+		}
+		for _, item := range tag.Items {
+			if item.DockerImageReference != "" {
+				return item.DockerImageReference, nil
+			}
+		}
+	}
+	a.logger.V(1).Info("ImageStream openshift/tools has no resolved latest tag. Keeping the imagestream reference for the node-configurator image.")
+	return "", nil
+}
+
 // prepareNodeConfiguratorResource adapts an embedded node-configurator asset
 // for the given namespace: the assets are namespace-agnostic, so the target
 // namespace is set here, the RoleBinding subject is pointed at that same
 // namespace, and the current operator version is stamped on the resource.
-func (a *Adjuster) prepareNodeConfiguratorResource(obj client.Object, namespace string) {
+// toolsImage (when non-empty) replaces the ocp-tools imagestream reference in
+// the DaemonSet with a concrete, pullable image.
+func (a *Adjuster) prepareNodeConfiguratorResource(obj client.Object, namespace, toolsImage string) {
 	metaObj, ok := obj.(metav1.Object)
 	if !ok {
 		return
@@ -157,8 +205,17 @@ func (a *Adjuster) prepareNodeConfiguratorResource(obj client.Object, namespace 
 			}
 		}
 	case *appsv1.DaemonSet:
+		for i := range t.Spec.Template.Spec.Containers {
+			container := &t.Spec.Template.Spec.Containers[i]
+			if toolsImage != "" {
+				container.Image = toolsImage
+			}
+		}
 		for i := range t.Spec.Template.Spec.InitContainers {
 			container := &t.Spec.Template.Spec.InitContainers[i]
+			if toolsImage != "" {
+				container.Image = toolsImage
+			}
 			if container.Name != "sdi-node-configurator" {
 				continue
 			}
