@@ -33,9 +33,12 @@ metadata:
     capabilities: Basic Install
     categories: AI/Machine Learning
     containerImage: quay.io/redhat-sap-cop/sdi-observer-operator:0.1.42
-    description: Configure and enable SAP Data Intelligence to run on OpenShift
+    createdAt: "20261222"
+    description: Configure and enable SAP Data Intelligence 3 to run on OpenShift 4
     operators.operatorframework.io/builder: operator-sdk-v1.19.0+git
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v3
+    repository: https://github.com/redhat-sap/sap-data-intelligence/tree/master/observer-operator
+    support: RedHat-SAPLinuxLab
   name: observer-operator.v1.0.13
   namespace: placeholder
 spec:
@@ -48,10 +51,9 @@ spec:
       name: sdiobservers.sdi.sap-redhat.io
       version: v1alpha1
   description: Operator for monitoring SAP Data Intelligence (SDI) namespace and modifying
-    objects in there that enable running of SDI on top of OpenShift. The observer
-    shall be run in a dedicated namespace. It must be deployed before the SDI installation
-    is started. This is the prerequisite for the successful installation of the SDI
-    on OpenShift. Please refer to https://access.redhat.com/articles/7042265#ocp-install-sdi-observer-operator
+    objects in there that enable running of SDI on top of OpenShift. It must be deployed
+    before the SDI installation is started. This is the prerequisite for the successful
+    installation of the SDI on OpenShift. Please refer to https://access.redhat.com/articles/7042265#ocp-install-sdi-observer-operator
     for detailed information.
   displayName: SAP Data Intelligence 3 - Observer Operator
   icon:
