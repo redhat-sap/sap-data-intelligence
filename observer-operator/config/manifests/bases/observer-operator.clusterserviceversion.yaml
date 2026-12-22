@@ -55,4 +55,7 @@ spec:
   provider:
     name: SAP LinuxLab - Red Hat
     url: https://github.com/sap-linuxlab
+  # The version this bundle replaces in the stable channel (kept here so
+  # `make bundle` regenerates it into the generated CSV).
+  replaces: observer-operator.v1.0.12
   version: 0.0.0
